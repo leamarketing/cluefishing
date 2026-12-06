@@ -23,6 +23,15 @@ from urllib.request import Request, urlopen
 MAX_IMAGES = 5
 MAX_BYTES = 150 * 1024
 SIZE = (1280, 400)
+# gpt-image-1 was shut down on 23 October 2026. A request that still names it
+# fails before any paid call, with the replacement in the error.
+DEFAULT_MODEL = "gpt-image-2"
+RETIRED_MODELS = {
+    "gpt-image-1": "GPT Image 1 was shut down on 23 October 2026",
+    "gpt-image-1-mini": "GPT Image 1 mini is retired with GPT Image 1",
+    "dall-e-2": "DALL-E 2 was retired on 12 May 2026",
+    "dall-e-3": "DALL-E 3 was retired on 12 May 2026",
+}
 FILENAME = re.compile(r"news/images/(\d{4}-\d{2}-\d{2})-(\d{2})-[a-z0-9-]+\.webp")
 CARD = re.compile(r'<div class="news-item">.*?(?=<div class="news-item">|<div class="news-foot">|<footer|\Z)', re.S)
 SOURCED = re.compile(r'<a [^>]*class="source"[^>]*href="https?://')
@@ -159,6 +168,18 @@ def to_webp(data):
     raise ValueError("could not compress the image under 150 KiB")
 
 
+def resolve_model(value):
+    """The model a run will call. Empty means the current default."""
+    model = (value or "").strip() or DEFAULT_MODEL
+    reason = RETIRED_MODELS.get(model)
+    if reason:
+        raise ValueError(
+            f"{model} cannot be used: {reason}. "
+            f"Use {DEFAULT_MODEL}, or set OPENAI_IMAGE_MODEL to a current GPT image model."
+        )
+    return model
+
+
 def generate(scene, key, model):
     """One paid API call. Returns the raw picture bytes."""
     payload = {"model": model, "prompt": PROMPT.format(scene=scene), "size": "1536x1024", "quality": "medium", "n": 1}
@@ -187,9 +208,19 @@ def main():
 
     key = os.environ.get("OPENAI_API_KEY", "").strip()
     if not key:
-        print("OPENAI_API_KEY is not set for this repository.", file=sys.stderr)
+        print(
+            "OPENAI_API_KEY is not set for this repository. "
+            "The News image generation workflow cannot create the WebP files until that Actions secret exists. "
+            "Add it under Settings, Secrets and variables, Actions, then rerun this workflow with the pull request number. "
+            f"The default model is {DEFAULT_MODEL}. gpt-image-1 was shut down on 23 October 2026 and is rejected.",
+            file=sys.stderr,
+        )
         return 1
-    model = os.environ.get("OPENAI_IMAGE_MODEL", "").strip() or "gpt-image-1"
+    try:
+        model = resolve_model(os.environ.get("OPENAI_IMAGE_MODEL", ""))
+    except ValueError as exc:
+        print(f"Image generation stopped: {exc}", file=sys.stderr)
+        return 1
     body = args.body_file.read_text(encoding="utf-8")
     try:
         rows = parse_brief(body)
