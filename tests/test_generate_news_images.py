@@ -98,6 +98,14 @@ class GenerateNewsImagesTest(unittest.TestCase):
         body = "| `../../index.html` | Scene. | EN. | NO. |"
         self.assertEqual(GEN.parse_brief(body), [])
 
+    def test_retired_image_model_is_rejected(self):
+        self.assertEqual(GEN.resolve_model(None), "gpt-image-2")
+        self.assertEqual(GEN.resolve_model("  "), "gpt-image-2")
+        self.assertEqual(GEN.resolve_model("gpt-image-2.5-sunburst"), "gpt-image-2.5-sunburst")
+        with self.assertRaises(ValueError) as caught:
+            GEN.resolve_model("gpt-image-1")
+        self.assertIn("23 October 2026", str(caught.exception))
+
     def test_brief_is_removed_from_description(self):
         clean = GEN.strip_brief(BODY)
         self.assertTrue(clean.startswith("## This week's items"))

@@ -12,6 +12,8 @@ Every edition from 28 September 2026 onward requires a real local WebP topic ima
 
 If image generation is unavailable, keep the edition PR in draft and report the missing images. Hand the image prompts to a session that has an image-generation tool. Missing tooling is not permission to publish a text-only edition, repeat a previous omission, or substitute the generic sharing card. A 24-hour auto-publish policy applies only after all images are present and the image checks pass; an incomplete edition must remain a draft.
 
+The in-repo `News image generation` workflow is what adds the WebP files to a `[MANGLER BILDER]` pull request. It needs the `OPENAI_API_KEY` Actions secret and calls `gpt-image-2` unless `OPENAI_IMAGE_MODEL` names a current model. `gpt-image-1` was shut down on 23 October 2026 and is rejected. A missing secret or a retired model fails the job, and the comment on the pull request quotes the reason. That failure is the stop: the draft will not fill itself in.
+
 On every new HTML page, after the description, include the same head tags as `news/2026-10-05.html` and `no/news/2026-10-05.html`:
 
 - `<link rel="canonical">` with that page's absolute `https://cluefishing.com/...` URL.
